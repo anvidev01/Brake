@@ -316,8 +316,10 @@ class Tier {
       }
       std::string s = std::to_string(secs);
       const char* v[1] = {s.c_str()};
-      PGresult* r = PQexecParams(pg, "UPDATE counter SET n = n + 1 WHERE id = 1 AND pg_sleep($1::float8) IS NOT NULL",
-                                 1, nullptr, v, nullptr, nullptr, 0);
+      // Service time first (outside the row lock), then the quick non-idempotent write.
+      PGresult* sl = PQexecParams(pg, "SELECT pg_sleep($1::float8)", 1, nullptr, v, nullptr, nullptr, 0);
+      PQclear(sl);
+      PGresult* r = PQexec(pg, "UPDATE counter SET n = n + 1 WHERE id = 1");
       bool ok = PQresultStatus(r) == PGRES_COMMAND_OK;
       PQclear(r);
       if (!ok) return text(500, "db error");

@@ -1,0 +1,23 @@
+{
+ "name": "load_burst",
+ "mode": "sidecar",
+ "policy": "b0",
+ "depth": 4,
+ "rate": 1200,
+ "deadline_ms": 1000,
+ "mid_workers": 64,
+ "mid_ms": 2,
+ "bottom_workers": 16,
+ "bottom_ms": 10,
+ "attempts": 3,
+ "attempt_timeout_ms": 300,
+ "backoff_jitter": false,
+ "pre_s": 15,
+ "post_s": 75,
+ "trigger": {
+  "tier": 0,
+  "type": "burst",
+  "rate": 2500,
+  "duration_s": 5
+ }
+}

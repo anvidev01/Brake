@@ -61,9 +61,10 @@ def main(root, md=None):
                      f"{fmt([m['post60_goodput_frac'] for m in ms], '{:.2f}')} | {fmt([m['attempts_per_req'] for m in ms], '{:.2f}')} | "
                      f"{fmt([m['p99_ms'] for m in ms], '{:.0f}')} | {fmt([m['p999_ms'] for m in ms], '{:.0f}')} |")
     text = "\n".join(lines)
-    if any("false_reject" in m and m["would_reject"] for ms in groups.values() for m in ms):
-        text += "\n\nShadow-mode false rejects: " + "; ".join(
-            f"{n}: {sum(m['false_reject'] for m in ms)}/{sum(m['would_reject'] for m in ms)}" for n, ms in groups.items() if any(m['would_reject'] for m in ms))
+    sh = {n: ms for n, ms in groups.items() if "shadow" in n and any(m["would_reject"] for m in ms)}
+    if sh:  # only meaningful in shadow runs: estimator-rejected requests were admitted and observed
+        text += "\n\nShadow-mode estimator rejects that would have met their deadline (false rejects) / all estimator rejects: " + "; ".join(
+            f"{n}: {sum(m['false_reject'] for m in ms)}/{sum(m['would_reject'] for m in ms)}" for n, ms in sh.items())
     if any("duplicates" in m for ms in groups.values() for m in ms):
         text += "\n\nDuplicate executions (POST /counter): " + "; ".join(
             f"{n}: {fmt([m.get('duplicates') for m in ms], '{:.0f}')} of {fmt([m.get('post_distinct') for m in ms], '{:.0f}')} distinct" for n, ms in groups.items())

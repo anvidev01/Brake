@@ -64,12 +64,18 @@ def run(sc, preset, outdir):
         args = [lg, "--target", target, "--rate", str(sc["rate"]), "--duration", str(total),
                 "--deadline-ms", str(sc["deadline_ms"]), "--out", csv_path]
         if sc.get("post_fraction"): args += ["--post-fraction", str(sc["post_fraction"])]
+        if sc.get("idem_key_fraction"): args += ["--idem-key-fraction", str(sc["idem_key_fraction"])]
         lgp = subprocess.Popen(args, stderr=subprocess.PIPE, text=True)
         tport = cl.ports[trig["tier"] - 1] if trig["tier"] > 0 else cl.bottom_port
         time.sleep(0.2 + sc["pre_s"])
-        cl.fault(tport, **trig["fault"])
-        time.sleep(trig["duration_s"])
-        cl.fault(tport, reset=1)
+        if trig.get("type") == "burst":  # extra open-loop load on top of the base load, no fault
+            bp = subprocess.Popen([lg, "--target", target, "--rate", str(trig["rate"]), "--duration", str(trig["duration_s"]),
+                                   "--deadline-ms", str(sc["deadline_ms"]), "--out", os.devnull], stderr=subprocess.DEVNULL)
+            time.sleep(trig["duration_s"]); bp.wait()
+        else:
+            cl.fault(tport, **trig["fault"])
+            time.sleep(trig["duration_s"])
+            cl.fault(tport, reset=1)
         try:
             _, err = lgp.communicate()
         finally:
