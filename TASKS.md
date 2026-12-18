@@ -1,6 +1,6 @@
 # Tasks
 - [x] M0 Skeleton, presets, docs, smoke test, first commit
-- [ ] M1 util, EventLoop/KqueueLoop, HTTP parser, header codec, fuzz
+- [x] M1 util, EventLoop/KqueueLoop, HTTP parser, header codec, fuzz
 - [ ] M2 Testbed: tier, bottom (Postgres), fault injector, metrics, loadgen
 - [ ] M3 Week-1 gate: reproduce metastable failure with B1 (STOP if it does not)
 - [ ] M4 Sidecar core, baselines B0-B5, overhead measurement

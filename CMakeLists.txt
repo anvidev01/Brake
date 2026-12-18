@@ -17,4 +17,12 @@ FetchContent_MakeAvailable(googletest)
 
 enable_testing()
 include(GoogleTest)
+add_subdirectory(src)
 add_subdirectory(tests)
+
+if(BRAKE_FUZZ)
+  add_executable(fuzz_parser fuzz/fuzz_parser.cpp)
+  target_link_libraries(fuzz_parser PRIVATE brake_proto)
+  target_compile_options(fuzz_parser PRIVATE -fsanitize=fuzzer)
+  target_link_options(fuzz_parser PRIVATE -fsanitize=fuzzer,address,undefined)
+endif()
