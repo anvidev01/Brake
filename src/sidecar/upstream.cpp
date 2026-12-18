@@ -5,6 +5,7 @@
 
 #include <cerrno>
 
+#include "core/safe_retry.h"
 #include "net/socket.h"
 
 namespace brake::sidecar {
@@ -18,6 +19,7 @@ struct Upstream::Ex {
   UpResult res;
   http::Head head;
   bool head_done = false, connecting = false, reused = false, done = false, started = false;
+  bool replay_safe = false;  // idempotent method: may be resent if a pooled connection turns out stale
   int64_t start_us = 0, timeout_us = 0;
   net::TimerId timer = 0;
   UpCallback cb;
@@ -31,6 +33,7 @@ Upstream::~Upstream() {
 void Upstream::send(const http::Message& req, int64_t timeout_us, UpCallback cb) {
   auto ex = std::make_shared<Ex>();
   ex->wire = http::serialize_request(req);
+  ex->replay_safe = core::is_idempotent_method(req.method);
   ex->cb = std::move(cb);
   ex->start_us = loop_.now_us();
   ex->timeout_us = timeout_us;
@@ -103,7 +106,7 @@ void Upstream::on_io(int fd, uint32_t ev) {
   }
   if (ex->off < ex->wire.size()) {
     if (!step_write(ex)) {
-      if (ex->reused) { restart_fresh(); return; }  // stale keep-alive connection
+      if (ex->reused && ex->replay_safe) { restart_fresh(); return; }  // stale keep-alive connection
       finish(ex, OutcomeKind::RecvFailed, false);
       return;
     }
@@ -135,7 +138,9 @@ void Upstream::on_io(int fd, uint32_t ev) {
     return;
   }
   if (eof) {
-    if (ex->reused && ex->in.empty()) { restart_fresh(); return; }  // idle conn closed by peer
+    // Closed before any response byte: could be a stale idle connection OR a server that executed
+    // the request and lost the response. Only idempotent requests may be resent transparently.
+    if (ex->reused && ex->in.empty() && ex->replay_safe) { restart_fresh(); return; }
     finish(ex, OutcomeKind::RecvFailed, false);
   }
 }

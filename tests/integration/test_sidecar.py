@@ -25,6 +25,8 @@ class Mock:
                     i = len(outer.reqs)
                     outer.reqs.append({"method": self.command, "path": self.path, "h": {k.lower(): v for k, v in self.headers.items()}, "t": time.time()})
                 status, hdrs, delay = outer.script(i, outer.reqs[i]["h"], self.command)
+                if status == -1:  # executed, but the response is lost: drop the connection silently
+                    self.close_connection = True; return
                 if delay: time.sleep(delay)
                 self.send_response(status)
                 for k, v in hdrs.items(): self.send_header(k, v)
@@ -234,6 +236,16 @@ class T(unittest.TestCase):
         for x in ts: x.start()
         for x in ts: x.join()
         self.assertEqual(res, [200, 200, 200]); self.assertEqual(peak[0], 1); self.assertGreater(time.time() - t, 0.55)
+
+    def test_lost_response_on_pooled_connection_never_duplicates_a_post(self):
+        m = self.mock(lambda i, h, mt: (200, {}, 0) if i == 0 else (-1, {}, 0))
+        eg = free_port()
+        s = self.side("--policy", "k3", "--egress-port", eg, "--downstream", f"127.0.0.1:{m.port}")
+        hdr = {"x-brake-retries": "2", "x-brake-deadline-ms": "1000"}
+        self.assertEqual(req(eg, "GET", headers=hdr)[0], 200)          # leaves a pooled keep-alive connection
+        st, _, _ = req(eg, "POST", body="x", headers=hdr)              # executed downstream, response lost
+        self.assertEqual(st, 502)
+        self.assertEqual(len(m.reqs), 2)                               # no transparent resend of the POST
 
     def test_unknown_policy_rejected(self):
         p = subprocess.run([SIDECAR, "--policy", "nope", "--ingress-port", "0"], capture_output=True, text=True, timeout=5)

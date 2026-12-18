@@ -43,3 +43,10 @@
 
 ## M7 (2026-12-18) — docs and release prep: DONE except Linux/EC2 execution
 - README, docs/architecture.md, docs/benchmarking.md, docs/results.md, docs/linux-port.md, spec change-log 10.6. Linux/epoll/EC2 not done (documented future milestone).
+
+## Checkpoint (paused by user; resume tomorrow)
+- Found and fixed a real bug via the idempotency test: `Upstream` (and the testbed BlockingClient) transparently resent a request on a pooled connection that closed before any response byte, which duplicated executed POSTs. Now only idempotent methods are resent. Regression test added (19 integration tests). Idempotency runs made before the fix were discarded.
+- Valid data now in `results/m6/`: head_to_head (5 runs each, all 10 strategies), idempotency_nokey (5 each: B1 about 1877 duplicate executions per run, K4 0), idempotency_keyed (3 each: both about 1875, by design: no dedup store), controls (b0_adm, b1_adm x3: admission alone recovers), shadow (x3), capacity_loss (x3), scheduling (partly, resumable).
+- Not yet run: rest of scheduling, load_burst, depth sweep. Resume: `caffeinate -dimsu bench/run_m6.sh` (skips completed runs).
+- TO DO after the matrix: regenerate tables (`bench/report.py` per directory), update docs/results.md and README (they still say the idempotency test, controls and other scenarios were not completed), rerun asan/tsan test presets after the Upstream fix, then push.
+- NOT pushed: this checkpoint is committed locally only.

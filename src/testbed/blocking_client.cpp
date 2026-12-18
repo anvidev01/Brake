@@ -49,6 +49,7 @@ CallResult BlockingClient::call(const std::string& host, uint16_t port, const ht
   int64_t start = mono_us(), deadline = start + int64_t{timeout_ms} * 1000;
   std::string wire = http::serialize_request(req);
   std::string key = host + ":" + std::to_string(port);
+  const bool replay_safe = req.method == "GET" || req.method == "HEAD" || req.method == "PUT" || req.method == "DELETE";
 
   for (int attempt = 0; attempt < 2; ++attempt) {
     bool reused = false;
@@ -84,7 +85,7 @@ CallResult BlockingClient::call(const std::string& host, uint16_t port, const ht
     }
     if (!send_ok) {
       ::close(fd);
-      if (reused) continue;  // stale cached connection: retry once on a fresh one
+      if (reused && replay_safe) continue;  // stale cached connection: retry once on a fresh one
       res.outcome = O::SendFailed;
       res.elapsed_us = mono_us() - start;
       return res;
@@ -123,7 +124,7 @@ CallResult BlockingClient::call(const std::string& host, uint16_t port, const ht
     }
     if (!head_done || in.size() < head.head_len + head.content_length) {
       ::close(fd);
-      if (reused && stale_eof) continue;
+      if (reused && stale_eof && replay_safe) continue;
       res.outcome = O::RecvFailed;
       res.elapsed_us = mono_us() - start;
       return res;
