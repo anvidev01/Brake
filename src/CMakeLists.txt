@@ -12,6 +12,15 @@ target_link_libraries(brake_net PUBLIC brake_util)
 add_library(brake_proto STATIC proto/http.cpp proto/codec.cpp)
 target_link_libraries(brake_proto PUBLIC brake_util)
 
+add_library(brake_core STATIC core/safe_retry.cpp core/budget.cpp core/retry_policy.cpp core/admission.cpp)
+target_link_libraries(brake_core PUBLIC brake_util)
+
+add_library(brake_sidecar_lib STATIC sidecar/upstream.cpp sidecar/http_server.cpp)
+target_link_libraries(brake_sidecar_lib PUBLIC brake_net brake_proto brake_core brake_util)
+
+add_executable(brake_sidecar sidecar/sidecar_main.cpp)
+target_link_libraries(brake_sidecar PRIVATE brake_sidecar_lib)
+
 # ---- testbed (M2) ----
 add_library(brake_testbed STATIC testbed/blocking_client.cpp)
 target_link_libraries(brake_testbed PUBLIC brake_net brake_proto)

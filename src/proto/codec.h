@@ -9,6 +9,9 @@ namespace brake::proto {
 inline constexpr const char* kHdrRetries = "x-brake-retries";
 inline constexpr const char* kHdrDeadline = "x-brake-deadline-ms";
 inline constexpr const char* kHdrExecuted = "x-brake-executed";
+// Sidecar-local: ingress stamps the monotonic time (us) at which it handed the request to the app,
+// so the same sidecar's egress can subtract app time from the deadline. Never leaves the host.
+inline constexpr const char* kHdrT0 = "x-brake-t0";
 inline constexpr const char* kHdrIdemKey = "idempotency-key";
 
 struct CodecConfig {

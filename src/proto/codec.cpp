@@ -45,6 +45,7 @@ void strip_and_mint(http::Message& m, const CodecConfig& cfg) {
   m.erase(kHdrRetries);
   m.erase(kHdrDeadline);
   m.erase(kHdrExecuted);
+  m.erase(kHdrT0);
   encode(m, cfg.initial_retries, cfg.default_deadline_ms);
 }
 

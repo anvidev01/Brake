@@ -36,7 +36,7 @@ struct Config {
   double post_fraction = 0;  // fraction of requests sent as POST /counter (non-idempotent)
   double idem_key_fraction = 0;
   std::string out = "";
-  int max_conns = 9000;
+  int max_conns = 3000;  // generator-side cap (macOS has ~16k ephemeral ports in total); excess counted as dropped
 };
 
 struct Bucket {
@@ -142,7 +142,7 @@ class LoadGen {
     Bucket& b = buckets_[bucket_for(now)];
     int64_t lat = now - r->intended_us;
     if (o == Outcome::Ok) {
-      if (lat <= int64_t{cfg_.deadline_ms} * 1000) { b.ok++; b.lat.record(lat); all_lat_.record(lat); }
+      if (lat <= int64_t{cfg_.deadline_ms} * 1000) { b.ok++; b.lat.record(lat); all_lat_.record(lat); lat_vec_.push_back(lat); }
       else b.late++;
     } else if (o == Outcome::Timeout) b.timeout++;
     else b.err++;
@@ -223,10 +223,14 @@ class LoadGen {
           << b.lat.quantile(0.999) / 1000.0 << "\n";
       sent += b.sent; ok += b.ok; to += b.timeout; er += b.err; late += b.late; dr += b.dropped;
     }
+    std::sort(lat_vec_.begin(), lat_vec_.end());
+    auto q = [&](double p) { return lat_vec_.empty() ? 0.0 : static_cast<double>(lat_vec_[std::min(lat_vec_.size() - 1, static_cast<size_t>(p * static_cast<double>(lat_vec_.size())))]) / 1000.0; };
+    double sum = 0;
+    for (auto v : lat_vec_) sum += static_cast<double>(v);
     std::cerr << "summary sent=" << sent << " ok=" << ok << " late=" << late << " err=" << er
               << " timeout=" << to << " dropped=" << dr << " max_lag_ms=" << max_lag_us_ / 1000.0
-              << " p50_ms=" << all_lat_.quantile(0.5) / 1000.0 << " p99_ms=" << all_lat_.quantile(0.99) / 1000.0
-              << " p999_ms=" << all_lat_.quantile(0.999) / 1000.0 << "\n";
+              << " mean_ms=" << (lat_vec_.empty() ? 0.0 : sum / static_cast<double>(lat_vec_.size()) / 1000.0)
+              << " p50_ms=" << q(0.5) << " p99_ms=" << q(0.99) << " p999_ms=" << q(0.999) << "\n";
     return 0;
   }
 
@@ -242,6 +246,7 @@ class LoadGen {
   std::unique_ptr<Bucket[]> buckets_;
   size_t nb_ = 0;
   Histogram all_lat_;
+  std::vector<int64_t> lat_vec_;
 };
 
 }  // namespace

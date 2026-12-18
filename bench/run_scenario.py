@@ -9,23 +9,45 @@ def poll_metrics(cl, stop, out, t0):
     with open(out, "w") as f:
         while not stop.is_set():
             row = {"t": round(time.time() - t0, 2)}
-            for i, p in enumerate(cl.ports, 1):
-                try:
-                    m = cl.metrics(p)
-                    row[f"tier{i}"] = {**m["counters"], **m["gauges"]}
-                except Exception: pass
+            row.update(cl.all_metrics())
             f.write(json.dumps(row) + "\n"); f.flush()
             stop.wait(1.0)
+
+def amplification(path, sc, trig):
+    """Calls reaching the bottom tier per user request (spec 7.3), whole run and during the trigger."""
+    rows = [json.loads(l) for l in open(path)]
+    bt = f"tier{sc['depth']}"
+    def at(t):
+        best = None
+        for r in rows:
+            if bt in r and r["t"] <= t: best = r
+        return best[bt]["arrivals"] if best else None
+    t_on, t_off, t_end = sc["pre_s"] + 0.2, sc["pre_s"] + trig["duration_s"] + 0.2, rows[-1]["t"]
+    a0, a_on, a_off, a_end = at(0.0), at(t_on), at(t_off), at(t_end)
+    out = {}
+    if None not in (a0, a_end):
+        out["bottom_arrivals_total"] = a_end - a0
+        out["amplification_overall"] = (a_end - a0) / (sc["rate"] * (sc["pre_s"] + trig["duration_s"] + sc["post_s"]))
+    if None not in (a_on, a_off):
+        out["amplification_during_trigger"] = (a_off - a_on) / (sc["rate"] * trig["duration_s"])
+    if None not in (a0, a_on):
+        out["amplification_healthy"] = (a_on - a0) / (sc["rate"] * sc["pre_s"])
+    return out
 
 def run(sc, preset, outdir):
     os.makedirs(outdir, exist_ok=True)
     cl = C.Cluster(preset, sc["depth"], sc["mid_workers"], sc["mid_ms"], sc["bottom_workers"], sc["bottom_ms"],
+                   mode=sc.get("mode", "inapp"), policy=sc.get("policy", "b0"),
                    attempts=sc.get("attempts", 1), backoff_jitter=sc.get("backoff_jitter", False),
-                   attempt_timeout_ms=sc.get("attempt_timeout_ms", 500), logdir=outdir)
-    cl.start()
+                   attempt_timeout_ms=sc.get("attempt_timeout_ms", 500), admission=sc.get("admission", False),
+                   sched=sc.get("sched", "fifo"), deadline_aware=sc.get("deadline_aware", True),
+                   shadow=sc.get("shadow", False), queue_cap=sc.get("queue_cap", 64),
+                   initial_retries=sc.get("initial_retries", 2), logdir=outdir)
     try:
+        C.wait_quiet()
+        cl.start()
         lg = C.bin_path("brake_loadgen", preset)
-        target = f"127.0.0.1:{sc.get('target_port', cl.entry_port)}"
+        target = f"127.0.0.1:{cl.entry_port}"
         # warm-up (discarded)
         subprocess.run([lg, "--target", target, "--rate", str(sc["rate"] / 2), "--duration", "4",
                         "--deadline-ms", str(sc["deadline_ms"])], capture_output=True)
@@ -56,6 +78,9 @@ def run(sc, preset, outdir):
         pre = A.pre_fault_goodput(g, 5, sc["pre_s"])
         res = A.stuck_and_recovery(g, pre, sc["pre_s"] + trig["duration_s"])
         res["loadgen_summary"] = err.strip()
+        import re
+        res["loadgen"] = {k: float(v) for k, v in re.findall(r"(\w+)=([0-9.]+)", err)}
+        res.update(amplification(os.path.join(outdir, "tiers.jsonl"), sc, trig))
         res["scenario"] = sc
         res["env"] = C.env_record()
         json.dump(res, open(os.path.join(outdir, "result.json"), "w"), indent=1)
