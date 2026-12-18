@@ -29,3 +29,6 @@ Use `caffeinate` (a laptop that sleeps mid-run invalidates it; one early run los
 
 ## Known measurement limits
 Single machine, shared cores; loopback has no network cost; macOS has ~16k ephemeral ports so upstream connections are capped (1024 per destination) and the load generator is capped (3000 in-flight; excess counted as `dropped`); runs are 90-140 s so "never" means "not within 75 s of trigger removal".
+
+## Run validity
+The generator records the worst delay between an arrival's intended time and when it could issue it (`max_lag_ms`). Twice during development a laptop suspension (lid/OS sleep overrides `caffeinate`) paused all processes for ~12 minutes. `bench/matrix.py` therefore discards and reruns (up to 3 attempts) any run with `max_lag_ms > 1000`. Keep the machine plugged in, lid open and awake during a matrix.

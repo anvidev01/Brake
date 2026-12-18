@@ -34,3 +34,12 @@
 - Evidence: ctest 56/56 on debug, asan-ubsan, tsan (includes 18 sidecar integration tests); TSan run of the multithreaded tier + loadgen (0 reports; short run, single machine); first-pass ablation in `results/m5/ablation_single_run.md`: K1, K2, K3 stuck (attempts/request about 1.0, i.e. retries are not what sustains the failure in this scenario), K4 recovered within the first 5 s after the trigger. Other single runs: scheduling variants (fifo without deadline-awareness, adaptive LIFO, both with deadline-aware) all recovered; shadow run: 16 of 968 estimator rejects would still have met their deadline (1.7%); capacity loss at a middle tier and a load burst: B1 stuck, K4 recovered.
 - Honest reading: in this testbed, what ends the failure is bounded queues + dropping expired work (admission); per-request and service-wide retry budgets alone did not. The ablation with 5 runs (M6) decides how firmly this can be stated.
 - Bug fixed: the POST /counter query slept inside the row lock (serialising to 100 rps); idempotency scenario data from before the fix was discarded.
+
+## M6 (2026-12-18) — evaluation: PARTIAL
+- Valid data: head-to-head B0-B5, K1-K4 (5 runs each; K3 and K4 4 each), table in `results/m6/head_to_head.md`, raw runs in `results/m6/head_to_head/`; earlier single runs (M3, M4 baselines + overhead, M5 ablation/scheduling/shadow/capacity-loss/burst).
+- Key finding (documented, unfavourable to the retry-budget hypothesis): B0 and K1-K3 are stuck like the naive baselines; only K4 (admission control) recovers. See `docs/results.md`.
+- NOT done: idempotency duplicate measurement under load (bug fixed, no valid run), admission-without-budgets controls, 5-rep other scenarios, depth sweep 2-5. Cause: macOS maintenance sleep on battery repeatedly paused the machine (`caffeinate` cannot prevent it); the runner discards runs with generator pauses > 1 s. `bench/run_m6.sh` resumes the rest.
+- Process findings along the way (all affected data discarded): ephemeral-port exhaustion (connection caps added), machine sleep (validity check added), counter query holding a row lock.
+
+## M7 (2026-12-18) — docs and release prep: DONE except Linux/EC2 execution
+- README, docs/architecture.md, docs/benchmarking.md, docs/results.md, docs/linux-port.md, spec change-log 10.6. Linux/epoll/EC2 not done (documented future milestone).

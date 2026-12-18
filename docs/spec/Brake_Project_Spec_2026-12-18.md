@@ -310,3 +310,11 @@ Initial budget 2, deadline 1000 ms, 10% service-wide ratio, 10 s window, stuck t
 
 ### 10.5 macOS-first backend (added 2026-12-18)
 Linux is unavailable for development. The v1 network backend is **kqueue on macOS** behind an `EventLoop` abstraction; the **epoll backend, Linux testing and EC2 benchmarking are documented future milestones** (see `docs/linux-port.md`). Sections 3.1, 3.3 and 7.1 that name epoll or EC2 apply to that future milestone. Until then, all timing data comes from macOS, is labelled dev-only, and is not a Linux/EC2 result. Reason: hardware constraint, not a design change.
+
+### 10.6 As-built deviations (added 2026-12-18; details in docs/architecture.md)
+- Egress forwards to one configured downstream (linear chain), not an `x-brake-dest` header.
+- Extra sidecar-local header `x-brake-t0` so egress can subtract app time from the deadline; apps forward all `x-brake-*` headers.
+- False-reject rate is measured in shadow mode (counterfactuals are unobservable when enforcing).
+- Per-request budget bound is polynomial in depth (degree = budget), not a strict path-total cap; the service-wide budget caps aggregate volume.
+- Upstream connection cap (1024 per destination) and loadgen cap (3000) because macOS has ~16k ephemeral ports.
+- Evaluation scope reduced: see docs/results.md "Not completed".
