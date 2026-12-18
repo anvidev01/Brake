@@ -91,6 +91,12 @@ int connect_result(int fd) {
   return err;
 }
 
+void close_abort(int fd) {
+  linger l{1, 0};
+  ::setsockopt(fd, SOL_SOCKET, SO_LINGER, &l, sizeof l);
+  ::close(fd);
+}
+
 long raise_fd_limit(long want) {
   rlimit rl;
   if (::getrlimit(RLIMIT_NOFILE, &rl) != 0) return -1;

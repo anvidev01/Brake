@@ -1,0 +1,42 @@
+{
+ "pre_goodput": 1200,
+ "threshold": 960.0,
+ "stuck": true,
+ "recovery_s": 79,
+ "post_goodput_median_first60": 0.0,
+ "observed_post_s": 101,
+ "loadgen_summary": "summary sent=151200 ok=50169 late=2 err=48 timeout=100981 dropped=0 max_lag_ms=16.378 p50_ms=18.432 p99_ms=917.504 p999_ms=983.04",
+ "scenario": {
+  "name": "m3_gate_b1",
+  "depth": 4,
+  "rate": 1200,
+  "deadline_ms": 1000,
+  "mid_workers": 64,
+  "mid_ms": 2,
+  "bottom_workers": 16,
+  "bottom_ms": 10,
+  "attempts": 3,
+  "attempt_timeout_ms": 300,
+  "backoff_jitter": false,
+  "pre_s": 20,
+  "post_s": 100,
+  "trigger": {
+   "tier": 0,
+   "duration_s": 6,
+   "fault": {
+    "latency_ms": 150
+   }
+  }
+ },
+ "env": {
+  "platform": "macOS-15.8.3-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "cpu": "Apple M4",
+  "ncpu": "10",
+  "mem_bytes": "17179869184",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+  "git_sha": "95622de6afa6ed3af23c9cb383b64bed47c10bdf",
+  "git_dirty": true,
+  "note": "macOS native processes, dev-only; NOT Linux/EC2; no CPU limits enforced"
+ }
+}

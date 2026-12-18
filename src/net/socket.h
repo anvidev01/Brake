@@ -16,6 +16,8 @@ int accept_nb(int listen_fd);
 int connect_nb(const std::string& host, uint16_t port);
 // After writability on a connecting fd: 0 if connected, else errno value.
 int connect_result(int fd);
+// Close with RST (SO_LINGER 0): used when abandoning a connection, avoids TIME_WAIT buildup.
+void close_abort(int fd);
 // Raise RLIMIT_NOFILE soft limit toward the hard limit (best effort); returns the new limit.
 long raise_fd_limit(long want);
 

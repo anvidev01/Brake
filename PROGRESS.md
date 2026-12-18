@@ -11,3 +11,11 @@
 - Built: `util` (Clock, Counter/Gauge/Histogram/Registry JSON), `net` (EventLoop contract, shared LoopBase with timers/post/self-pipe, KqueueLoop, socket helpers), `proto` (strict HTTP/1.1 head parser/serialiser, Brake header codec with strip_and_mint, monotonic outgoing_retries), fuzz target.
 - Evidence: 29 tests (unit + property, 20k iterations each, seed overridable via BRAKE_PROP_SEED) pass on debug, asan-ubsan and tsan presets. libFuzzer (llvm@15, ASan+UBSan) ran 300 s, 48.3M executions, no crashes (target asserts the codec invariants). macOS only; epoll backend not implemented or tested.
 - Tooling change: presets now use Ninja (installed via brew); libpq installed for M2.
+
+## M2 + M3 (2026-12-18) — testbed and failure reproduction: DONE (with a caveat, see below)
+- Built: `brake_tier` (configurable service time/workers/downstream, real PostgreSQL bottom tier incl. non-idempotent POST /counter with lost-response fault, admin fault/metrics endpoints), `brake_loadgen` (open-loop, latency from intended send time, per-second CSV, keep-alive reuse), blocking client, Python runner/analysis (`bench/`), Postgres compose file.
+- M2 evidence: 4-tier chain + Postgres runs at 800–1200 rps; loadgen max schedule lag 20–105 ms (single-run observation); POST test: 600 executed, 297 responses dropped by fault, DB counter 600 = distinct request ids 600.
+- M3 evidence: see `docs/m3-reproduction.md` and `results/m3/`. B1 stuck at 1200 rps / 6 s trigger (recovery 79 s > 60 s); B0 recovered at 51 s. Single runs.
+- Caveat: no-retry B0 also gets stuck at a longer trigger because of unbounded deadline-blind queues, so the failure at this operating point is not purely retry-driven. Reported honestly; the K1–K4 ablation will isolate mechanisms.
+- Not covered by automated tests yet: tier/loadgen have only manual smoke tests (integration tests come with the sidecar in M4).
+- Design deviation (to log in spec 10.6 at M4): egress forwards to one configured downstream instead of `x-brake-dest`; app forwards all `x-brake-*` headers (adds a sidecar-local timestamp header so egress can subtract app time from the deadline).

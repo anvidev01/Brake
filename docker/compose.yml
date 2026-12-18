@@ -1,0 +1,13 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: brake
+      POSTGRES_PASSWORD: brake
+      POSTGRES_DB: brake
+    ports: ["55432:5432"]
+    volumes: ["./init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brake"]
+      interval: 2s
+      retries: 30
