@@ -19,16 +19,19 @@ Five mechanisms in one binary (`brake_sidecar`), selected by flags:
 
 Apps contain no retry logic; they forward `x-brake-*` headers. See [docs/architecture.md](docs/architecture.md) for the as-built design and the deviations from the spec (kqueue instead of epoll, one downstream per egress, an extra sidecar-local `x-brake-t0` header, shadow-mode false-reject measurement).
 
-## Results (summary; full tables and limits in [docs/results.md](docs/results.md))
-Testbed: 4 tiers, 1200 rps open-loop, 1 s deadline, +150 ms at the bottom tier for 6 s. All numbers: macOS dev machine, not Linux/EC2.
+## Results (summary; full tables, limits and what was *not* shown in [docs/results.md](docs/results.md))
+Testbed: 4 tiers, 1200 rps open-loop, 1 s deadline, +150 ms at the bottom tier for 6 s. All numbers: macOS dev machine, 2-5 runs per cell, not Linux/EC2.
 
-- **Failure reproduced.** Naive in-app retries get stuck after the trigger is removed ([docs/m3-reproduction.md](docs/m3-reproduction.md)).
-- **Head-to-head (4-5 runs per strategy).** All of B0-B5 (no retries, naive, backoff+jitter, gRPC-style, adaptive throttling, edge-only) and the budget-only Brake variants K1-K3 stayed stuck (no recovery within 75 s of trigger removal, apart from one B0 run at 65 s). **K4 (budgets + admission control) recovered within about 1 s in 4 of 4 runs.**
-- **Loss for the retry-budget hypothesis.** B0 with no retries is stuck too, and K1-K3 did nothing beyond B0. In this testbed retry amplification (about 1.4 attempts per request under naive retries) was not what sustained the failure; deadline-blind queued work was. The recovery comes from admission control and queue bounding. The control that separates admission alone from admission plus budgets was **not run**, so the budgets' contribution in combination is unmeasured.
-- Healthy-path overhead: about +0.75 ms mean over a 4-tier chain (8 proxy traversals), about 2 MB RSS per sidecar (3 rounds).
-- False-reject rate in one shadow run: 1.7% (16/968).
+- **Failure reproduced.** Naive retries get stuck after the trigger is removed ([docs/m3-reproduction.md](docs/m3-reproduction.md)).
+- **Head-to-head (5 runs each).** B0-B5 (no retries, naive, backoff+jitter, gRPC-style, adaptive throttling, edge-only) and budget-only Brake variants K1-K3 all stayed stuck. **K4 (budgets + admission control) recovered within 0-1 s in 5 of 5 runs.** Same pattern under middle-tier capacity loss and a load burst.
+- **A result against the retry-budget hypothesis.** B0 with no retries is stuck too, and **admission control alone (B0/B1 plus admission) recovers just as fast as K4.** In this testbed the failure is sustained by deadline-blind queued work, and the recovery comes from admission control and queue bounding, not the retry budgets. The budgets reduced retry volume (1.01 vs 1.28 attempts/request) and tail latency, but were not needed for recovery.
+- **Safe retries.** For unkeyed POSTs under 20% lost responses, B1 produced about 1877 duplicate executions per run (12.7%); K4 produced 0 (at a cost: goodput 0.90 vs 1.00 for B1). With an `Idempotency-Key`, K4 duplicates as much as B1 by design (no dedup store).
+- **Scheduling.** FIFO beat adaptive LIFO on tail latency of successful requests in these runs. False-reject rate 1.3% (47/3555, shadow mode).
+- **Depth 2-5 (2 runs each).** B1/B5 stuck, K4 recovered at every depth.
+- Overhead: about +0.75 ms mean over a 4-tier chain (8 proxy traversals), about 2 MB RSS per sidecar.
+- Bugs found by the experiments themselves and fixed: transparent POST resend on stale pooled connections (duplicates), port exhaustion, a row-lock in the test endpoint; affected data was discarded.
 
-**Not completed:** duplicate-execution measurement under load (testbed bug fixed, no valid run afterwards; mechanism covered by tests only), admission-without-budgets controls, 5-run versions of the other scenarios, the 2-5 tier depth sweep, and everything Linux/EC2. Laptop sleep invalidated late runs. Resume with `bench/run_m6.sh` on AC power.
+**Not done:** Linux/epoll/EC2; tuning of defaults; more than 2-5 runs per cell; verification of the literature claims in the spec.
 
 ## Build and test (macOS)
 Requirements: Apple clang 17+, CMake 3.20+, Ninja, libpq (`brew install ninja libpq`), Python 3, Docker Desktop (PostgreSQL only). Optional: `brew install llvm@15` for the libFuzzer preset.
@@ -38,7 +41,7 @@ cmake --preset asan-ubsan && cmake --build --preset asan-ubsan && ctest --preset
 cmake --preset tsan && cmake --build --preset tsan && ctest --preset tsan
 cmake --preset fuzz && cmake --build --preset fuzz && ./build/fuzz/fuzz_parser fuzz/corpus -max_total_time=300
 ```
-Test inventory: event-loop backend contract, HTTP parser, header codec, metrics, retry policies, ratio budget, admission, safe-retry rules, seeded property tests (first attempt never gated by budget; retries only when all conditions hold; budget never increases; admission queue bound and no expired work processed), and 18 integration tests that run real sidecar processes against mock apps.
+Test inventory: event-loop backend contract, HTTP parser, header codec, metrics, retry policies, ratio budget, admission, safe-retry rules, seeded property tests (first attempt never gated by budget; retries only when all conditions hold; budget never increases; admission queue bound and no expired work processed), and 19 integration tests that run real sidecar processes against mock apps.
 
 ## Run the experiments
 ```

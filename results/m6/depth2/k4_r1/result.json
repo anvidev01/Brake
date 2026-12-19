@@ -1,0 +1,64 @@
+{
+ "pre_goodput": 1199.5,
+ "threshold": 959.6,
+ "stuck": false,
+ "recovery_s": 0,
+ "post_goodput_median_first60": 1200.0,
+ "observed_post_s": 76,
+ "loadgen_summary": "summary sent=115200 ok=107894 late=0 err=7306 timeout=0 dropped=0 max_lag_ms=3.292 mean_ms=15.4899 p50_ms=15.08 p99_ms=27.059 p999_ms=62.563",
+ "loadgen": {
+  "sent": 115200.0,
+  "ok": 107894.0,
+  "late": 0.0,
+  "err": 7306.0,
+  "timeout": 0.0,
+  "dropped": 0.0,
+  "max_lag_ms": 3.292,
+  "mean_ms": 15.4899,
+  "p50_ms": 15.08,
+  "p99_ms": 27.059,
+  "p999_ms": 62.563
+ },
+ "bottom_arrivals_total": 107802,
+ "amplification_overall": 0.93578125,
+ "amplification_during_trigger": 0.09847222222222222,
+ "amplification_healthy": 0.9925555555555555,
+ "scenario": {
+  "name": "latency_spike_bottom_k4",
+  "mode": "sidecar",
+  "policy": "k4",
+  "depth": 2,
+  "rate": 1200,
+  "deadline_ms": 1000,
+  "mid_workers": 64,
+  "mid_ms": 2,
+  "bottom_workers": 16,
+  "bottom_ms": 10,
+  "attempts": 3,
+  "attempt_timeout_ms": 300,
+  "backoff_jitter": false,
+  "pre_s": 15,
+  "post_s": 75,
+  "trigger": {
+   "tier": 0,
+   "duration_s": 6,
+   "fault": {
+    "latency_ms": 150
+   }
+  },
+  "admission": true,
+  "sched": "fifo",
+  "deadline_aware": true
+ },
+ "env": {
+  "platform": "macOS-15.8.3-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "cpu": "Apple M4",
+  "ncpu": "10",
+  "mem_bytes": "17179869184",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+  "git_sha": "a1b91be1b68c6c2342e07e816a0138be1f0406bc",
+  "git_dirty": true,
+  "note": "macOS native processes, dev-only; NOT Linux/EC2; no CPU limits enforced"
+ }
+}

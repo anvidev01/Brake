@@ -50,3 +50,8 @@
 - Not yet run: rest of scheduling, load_burst, depth sweep. Resume: `caffeinate -dimsu bench/run_m6.sh` (skips completed runs).
 - TO DO after the matrix: regenerate tables (`bench/report.py` per directory), update docs/results.md and README (they still say the idempotency test, controls and other scenarios were not completed), rerun asan/tsan test presets after the Upstream fix, then push.
 - NOT pushed: this checkpoint is committed locally only.
+
+## M6 completed (2026-12-19)
+- Remaining stages finished: scheduling (3 runs), load burst (3), depth sweep 2/3/5 (2 runs each), shadow (3 runs), controls, idempotency (5 no-key, 3 keyed). Tables in `results/m6/*.md`; write-up in `docs/results.md`.
+- Sanitizer suites rerun after the Upstream fix: debug, asan-ubsan, tsan all 56/56.
+- Key finding: admission control alone recovers; retry budgets reduce retry volume but are not needed for recovery in this testbed.

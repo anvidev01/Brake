@@ -37,3 +37,5 @@ Sidecar: one loop thread, no locks. Tier service: loop thread + worker pool (mut
 3. Extra sidecar-local header `x-brake-t0` so egress can subtract app processing time from the deadline (the app must forward all `x-brake-*` headers; the testbed tier does).
 4. False-reject rate is measured in **shadow mode** (`--shadow`): requests the estimator would reject are admitted and tagged; the metric is how many of them met their deadline. Counterfactuals cannot be observed when enforcing.
 5. Baselines B0-B5 and K1-K4 are runtime flags of one binary, as specified. B4 (adaptive throttling) rejects any attempt locally, including first attempts, like the original; this is the opposite of Brake's first-attempt invariant by design.
+
+6. `Upstream` resends a request on a stale pooled connection **only for idempotent methods** (a connection that closes before any response byte may be a server that executed the request and lost the response).
