@@ -91,6 +91,7 @@ void HttpServer::pump(const std::shared_ptr<Conn>& c) {
     }
   }
   if (c->in.size() < c->hinfo.head_len + c->hinfo.content_length) return;
+  c->req_keep_alive = c->head.keep_alive;
   http::Message m = std::move(c->head);
   m.body = c->in.substr(c->hinfo.head_len, c->hinfo.content_length);
   c->in.erase(0, c->hinfo.head_len + c->hinfo.content_length);
@@ -104,7 +105,8 @@ bool HttpServer::respond(uint64_t id, http::Message r) {
   auto it = by_id_.find(id);
   if (it == by_id_.end()) return false;
   auto c = it->second;
-  r.keep_alive = true;
+  r.keep_alive = c->req_keep_alive;  // honour Connection: close / HTTP/1.0
+  c->close_after = !r.keep_alive;
   c->out += http::serialize_response(r);
   flush(c);
   return true;

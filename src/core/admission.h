@@ -45,6 +45,8 @@ class Admission {
   std::optional<Item> pop_runnable(int64_t now_us, std::vector<Item>& expired);
   // Request finished (success or not). service_us: time from start to finish.
   void on_complete(int64_t service_us);
+  // Free an inflight slot without a service-time sample (request vanished before it ran).
+  void release_slot() { if (inflight_ > 0) --inflight_; }
 
   size_t queue_len() const { return q_.size(); }
   int inflight() const { return inflight_; }

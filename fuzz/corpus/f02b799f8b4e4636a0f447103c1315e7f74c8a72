@@ -1,0 +1,10 @@
+GET / HTTP/1.1
+h: 2
+xks: 2
+x-br: š2
+s: 2
+xs: B
+h: 2
+oks: 2
+rak: š-
+

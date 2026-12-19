@@ -55,3 +55,9 @@
 - Remaining stages finished: scheduling (3 runs), load burst (3), depth sweep 2/3/5 (2 runs each), shadow (3 runs), controls, idempotency (5 no-key, 3 keyed). Tables in `results/m6/*.md`; write-up in `docs/results.md`.
 - Sanitizer suites rerun after the Upstream fix: debug, asan-ubsan, tsan all 56/56.
 - Key finding: admission control alone recovers; retry budgets reduce retry volume but are not needed for recovery in this testbed.
+
+## Bug fixes (2026-12-19)
+- `HttpServer` now honours `Connection: close` / HTTP/1.0 on responses (new integration test; 20 integration tests).
+- Admission: a queued request that vanished no longer feeds a 0 us sample into the service-time EWMA (`release_slot()`).
+- Fuzz rerun after changes: 121 s, 18.4M executions, no crash. ctest 56/56 on debug, asan-ubsan, tsan.
+- Not re-run: the M6 benchmark matrix (results/ were produced before these two small fixes; neither affects the keep-alive GET/POST paths those runs used, but this is an argument, not a re-measurement).

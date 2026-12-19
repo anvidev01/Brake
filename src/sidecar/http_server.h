@@ -31,7 +31,7 @@ class HttpServer {
     uint64_t id;
     std::string in, out;
     size_t out_off = 0;
-    bool busy = false, close_after = false;
+    bool busy = false, close_after = false, req_keep_alive = true;
     bool head_parsed = false;
     http::Message head;
     http::Head hinfo;

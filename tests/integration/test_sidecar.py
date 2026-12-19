@@ -247,6 +247,14 @@ class T(unittest.TestCase):
         self.assertEqual(st, 502)
         self.assertEqual(len(m.reqs), 2)                               # no transparent resend of the POST
 
+    def test_connection_close_is_honoured(self):
+        m = self.mock(); s = self.side("--policy", "k3", "--app-port", m.port)
+        c = http.client.HTTPConnection("127.0.0.1", s.ingress, timeout=5)
+        c.request("GET", "/x", headers={"Connection": "close"})
+        r = c.getresponse(); r.read()
+        self.assertEqual(r.status, 200); self.assertEqual((r.getheader("connection") or "").lower(), "close")
+        c.close()
+
     def test_unknown_policy_rejected(self):
         p = subprocess.run([SIDECAR, "--policy", "nope", "--ingress-port", "0"], capture_output=True, text=True, timeout=5)
         self.assertNotEqual(p.returncode, 0)

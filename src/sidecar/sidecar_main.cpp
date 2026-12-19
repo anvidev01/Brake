@@ -252,7 +252,7 @@ class Sidecar {
     std::vector<core::Item> expired;
     while (auto it = adm_->pop_runnable(now(), expired)) {
       auto f = inreqs_.find(it->id);
-      if (f == inreqs_.end()) { adm_->on_complete(0); continue; }
+      if (f == inreqs_.end()) { adm_->release_slot(); continue; }
       start_app(f->second);
     }
     for (auto& e : expired) {
